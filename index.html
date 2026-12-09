@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Student Academic Records</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 32px;
+      background: #f5f7fb;
+      color: #172b4d;
+      font: 16px Arial, sans-serif;
+    }
+
+    main {
+      max-width: 900px;
+      margin: 0 auto;
+    }
+
+    h1 { margin-bottom: 6px; }
+    p { color: #718096; }
+
+    .summary {
+      display: flex;
+      gap: 16px;
+      margin: 24px 0;
+    }
+
+    .card {
+      flex: 1;
+      padding: 18px;
+      background: white;
+      border: 1px solid #e5eaf1;
+      border-radius: 12px;
+    }
+
+    .card strong {
+      display: block;
+      margin-top: 6px;
+      font-size: 24px;
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    input, button {
+      padding: 10px 12px;
+      border: 1px solid #dce3ed;
+      border-radius: 7px;
+      font: inherit;
+    }
+
+    #search { flex: 1; }
+
+    button {
+      border: 0;
+      background: #315efb;
+      color: white;
+      cursor: pointer;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: white;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    th, td {
+      padding: 14px;
+      border-bottom: 1px solid #e5eaf1;
+      text-align: left;
+    }
+
+    th {
+      background: #f9fafc;
+      color: #718096;
+    }
+
+    .delete {
+      background: #fdecef;
+      color: #c0394b;
+    }
+
+    dialog {
+      border: 0;
+      border-radius: 12px;
+      padding: 24px;
+      width: min(400px, calc(100% - 48px));
+    }
+
+    dialog form {
+      display: grid;
+      gap: 12px;
+    }
+
+    dialog input { width: 100%; box-sizing: border-box; }
+
+    @media (max-width: 600px) {
+      body { padding: 18px; }
+      .summary { flex-direction: column; }
+      .toolbar { flex-direction: column; }
+      table { font-size: 14px; }
+      th, td { padding: 10px 7px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Student Academic Records</h1>
+    <p>Manage student names, marks, and attendance.</p>
+
+    <section class="summary">
+      <div class="card">Total students<strong id="total">0</strong></div>
+      <div class="card">Average marks<strong id="avgMarks">—</strong></div>
+      <div class="card">Average attendance<strong id="avgAttendance">—</strong></div>
+    </section>
+
+    <div class="toolbar">
+      <input id="search" type="search" placeholder="Search students">
+      <button id="addButton">Add student</button>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Student ID</th>
+          <th>Class</th>
+          <th>Marks (%)</th>
+          <th>Attendance (%)</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody id="studentRows"></tbody>
+    </table>
+  </main>
+
+  <dialog id="studentDialog">
+    <h2 id="formTitle">Add student</h2>
+    <form id="studentForm">
+      <input id="name" placeholder="Student name" required>
+      <input id="studentId" placeholder="Student ID" required>
+      <input id="className" placeholder="Class / section" required>
+      <input id="marks" type="number" min="0" max="100"
+             placeholder="Marks (0–100)" required>
+      <input id="attendance" type="number" min="0" max="100"
+             placeholder="Attendance (0–100)" required>
+      <button type="submit">Save student</button>
+      <button type="button" id="cancelButton">Cancel</button>
+    </form>
+  </dialog>
+
+  <script>
+    const sampleStudents = [
+      { name: "Aisha Khan", id: "STU-101", className: "Grade 10 A", marks: 92, attendance: 96 },
+      { name: "Rohan Patel", id: "STU-102", className: "Grade 10 A", marks: 84, attendance: 91 },
+      { name: "Maya Thomas", id: "STU-103", className: "Grade 10 B", marks: 76, attendance: 88 }
+    ];
+
+    const storageKey = "student-records";
+    let students = JSON.parse(localStorage.getItem(storageKey) || "null") || sampleStudents;
+    let editingId = null;
+
+    const rows = document.getElementById("studentRows");
+    const dialog = document.getElementById("studentDialog");
+    const form = document.getElementById("studentForm");
+
+    function saveStudents() {
+      localStorage.setItem(storageKey, JSON.stringify(students));
+      displayStudents();
+    }
+
+    function displayStudents() {
+      const query = document.getElementById("search").value.toLowerCase();
+      const visibleStudents = students.filter(student =>
+        `${student.name} ${student.id} ${student.className}`
+          .toLowerCase()
+          .includes(query)
+      );
+
+      rows.innerHTML = visibleStudents.map(student => `
+        <tr>
+          <td>${escapeHTML(student.name)}</td>
+          <td>${escapeHTML(student.id)}</td>
+          <td>${escapeHTML(student.className)}</td>
+          <td>${Number(student.marks)}%</td>
+          <td>${Number(student.attendance)}%</td>
+          <td>
+            <button class="delete" data-id="${escapeHTML(student.id)}">Delete</button>
+          </td>
+        </tr>
+      `).join("");
+
+      document.getElementById("total").textContent = students.length;
+
+      if (students.length) {
+        const marks = students.reduce((sum, s) => sum + Number(s.marks), 0);
+        const attendance = students.reduce((sum, s) => sum + Number(s.attendance), 0);
+        document.getElementById("avgMarks").textContent =
+          (marks / students.length).toFixed(1) + "%";
+        document.getElementById("avgAttendance").textContent =
+          (attendance / students.length).toFixed(1) + "%";
+      } else {
+        document.getElementById("avgMarks").textContent = "—";
+        document.getElementById("avgAttendance").textContent = "—";
+      }
+    }
+
+    function escapeHTML(value) {
+      return String(value).replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      })[char]);
+    }
+
+    document.getElementById("addButton").addEventListener("click", () => {
+      editingId = null;
+      document.getElementById("formTitle").textContent = "Add student";
+      form.reset();
+      document.getElementById("studentId").disabled = false;
+      dialog.showModal();
+    });
+
+    document.getElementById("cancelButton").addEventListener("click", () => {
+      dialog.close();
+    });
+
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+
+      const student = {
+        name: document.getElementById("name").value.trim(),
+        id: document.getElementById("studentId").value.trim(),
+        className: document.getElementById("className").value.trim(),
+        marks: Number(document.getElementById("marks").value),
+        attendance: Number(document.getElementById("attendance").value)
+      };
+
+      if (students.some(s => s.id.toLowerCase() === student.id.toLowerCase())) {
+        alert("That student ID is already in use.");
+        return;
+      }
+
+      students.push(student);
+      saveStudents();
+      dialog.close();
+      form.reset();
+    });
+
+    rows.addEventListener("click", event => {
+      const id = event.target.dataset.id;
+      if (!id) return;
+
+      if (confirm("Delete this student record?")) {
+        students = students.filter(student => student.id !== id);
+        saveStudents();
+      }
+    });
+
+    document.getElementById("search").addEventListener("input", displayStudents);
+
+    displayStudents();
+  </script>
+</body>
+</html>
